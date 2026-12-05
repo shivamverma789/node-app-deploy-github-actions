@@ -1,65 +1,47 @@
 
-name: Build and Push Docker Image to Amazon ECR
+name: Node.js CI/CD to AWS ECR
 
 on:
   push:
     branches:
       - main
-
   workflow_dispatch:
-
-env:
-  AWS_REGION: ap-south-1
-  ECR_REPOSITORY: nodejs-cicd-app
 
 permissions:
   id-token: write
   contents: read
 
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: nodejs-cicd-app
+
 jobs:
   build-and-push:
-    name: Build and Push to ECR
+    name: Build and Push Docker Image
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout repository
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. Configure AWS credentials using OIDC
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::851563824341:role/github-actions-ecr-push-role
-          role-session-name: samplerolesession
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # 3. Verify AWS identity
-      - name: Verify AWS identity
-        run: |
-          echo "=== AWS Identity ==="
-          aws sts get-caller-identity
-
-      # 4. Verify ECR repository
-      - name: Verify ECR repository
-        run: |
-          echo "=== ECR Repository ==="
-          aws ecr describe-repositories \
-            --repository-names $ECR_REPOSITORY \
-            --region $AWS_REGION
-
-      # 5. Login to Amazon ECR
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      # 6. Build Docker image
-      - name: Build Docker image
+      - name: Build Docker Image
         run: |
-          docker build -t $ECR_REPOSITORY .
+          docker buildx build \
+            --provenance=false \
+            --load \
+            -t $ECR_REPOSITORY:latest .
 
-      # 7. Tag Docker image
-      - name: Tag Docker image
+      - name: Tag Docker Image
         run: |
           docker tag $ECR_REPOSITORY:latest \
             ${{ steps.login-ecr.outputs.registry }}/$ECR_REPOSITORY:${{ github.sha }}
@@ -67,17 +49,8 @@ jobs:
           docker tag $ECR_REPOSITORY:latest \
             ${{ steps.login-ecr.outputs.registry }}/$ECR_REPOSITORY:latest
 
-      # 8. Push Docker image to ECR
-      - name: Push Docker image to ECR
+      - name: Push Image to Amazon ECR
         run: |
           docker push ${{ steps.login-ecr.outputs.registry }}/$ECR_REPOSITORY:${{ github.sha }}
 
           docker push ${{ steps.login-ecr.outputs.registry }}/$ECR_REPOSITORY:latest
-
-      # 9. Verify pushed images
-      - name: Verify ECR images
-        run: |
-          echo "=== Images in ECR ==="
-          aws ecr list-images \
-            --repository-name $ECR_REPOSITORY \
-            --region $AWS_REGION
