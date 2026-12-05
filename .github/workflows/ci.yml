@@ -19,3 +19,6 @@ jobs:
         run: npm i 
       - name: Check application
         run: node --check index.js
+      - name: Build docker image
+        run: docker build -t my-node-app .
+        
