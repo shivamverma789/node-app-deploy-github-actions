@@ -47,7 +47,24 @@ jobs:
             --load \
             -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
 
+      - name: Diagnose ECR permissions
+        env:
+          ECR_REPOSITORY: nodejs-cicd-app
+          AWS_REGION: ap-south-1
+        run: |
+          echo "=== AWS Identity ==="
+          aws sts get-caller-identity
 
+          echo "=== ECR Repository ==="
+          aws ecr describe-repositories \
+            --repository-names "$ECR_REPOSITORY" \
+            --region "$AWS_REGION"
+
+          echo "=== ECR Repository Policy ==="
+          aws ecr get-repository-policy \
+            --repository-name "$ECR_REPOSITORY" \
+            --region "$AWS_REGION" || true
+            
       - name: Push Docker image to ECR
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
